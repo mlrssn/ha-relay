@@ -1,0 +1,7 @@
+{
+  "extra_ids": ["alarm_control_panel.home", "input_datetime.last_cleaned_kitchen"],
+  "deny_entity": "guest_room|_battery_temperature$",
+  "extra_attrs": ["code_arm_required"],
+  "max_clients": 20,
+  "stream_max": 600
+}

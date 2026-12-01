@@ -1,0 +1,26 @@
+[Unit]
+Description=ha-relay: one Home Assistant websocket fanned out as a read-only SSE stream
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=www-data
+Group=www-data
+# HA_TOKEN=... (and optionally HA_WS_URL, HA_RELAY_LISTEN, HA_RELAY_CONFIG). Mode 0600, owned by the service user.
+EnvironmentFile=/etc/ha-relay.env
+Environment=PYTHONUNBUFFERED=1
+# glibc grows one malloc arena per thread; two is plenty for one event loop
+Environment=MALLOC_ARENA_MAX=2
+ExecStart=/usr/bin/python3 /opt/ha-relay/ha_relay.py
+Restart=on-failure
+RestartSec=5
+# It holds HA's full state (a few thousand entities is ~2 MB of JSON); a runaway dies alone.
+MemoryHigh=96M
+MemoryMax=128M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

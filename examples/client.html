@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>ha-relay client</title>
+<style>body{font:14px system-ui;margin:2rem} #status.stale{color:#c33} pre{background:#f4f4f4;padding:1rem}</style>
+<p>Status: <b id="status">connecting…</b></p><pre id="out"></pre>
+<script>
+// A minimal ha-relay client. The one rule that matters: SILENCE IS STALE. If no health arrives for 45 s, or HA is
+// reported disconnected, show "stale" instead of quietly keeping the last values on screen.
+const states = {};
+let lastHealth = 0, haUp = false;
+const es = new EventSource('/api/ha-live');           // your reverse-proxy path (see nginx.conf)
+es.addEventListener('snapshot', e => {
+  const d = JSON.parse(e.data);
+  for (const k in states) delete states[k];
+  Object.assign(states, d.entities);                  // {entity_id: {s, a, lc, lu, area}}
+  haUp = d.ha_connected; lastHealth = Date.now(); draw();
+});
+es.addEventListener('delta', e => {
+  const d = JSON.parse(e.data);                       // {epoch, changed: {id: {...}}, removed: [ids]}
+  Object.assign(states, d.changed);
+  (d.removed || []).forEach(id => delete states[id]);
+  draw();
+});
+es.addEventListener('health', e => {
+  const h = JSON.parse(e.data);                       // {epoch, ha_connected, synced, last_event_age_s, last_pong_age_s}
+  haUp = h.ha_connected && h.synced; lastHealth = Date.now(); draw();
+});
+setInterval(draw, 5000);
+function draw() {
+  const stale = !haUp || Date.now() - lastHealth > 45000;
+  const st = document.getElementById('status');
+  st.textContent = stale ? 'stale: not trusting these values' : `live, ${Object.keys(states).length} entities`;
+  st.className = stale ? 'stale' : '';
+  document.getElementById('out').textContent = Object.entries(states).slice(0, 20)
+    .map(([id, v]) => `${id.padEnd(48)} ${v.s}`).join('\n');
+}
+</script>
